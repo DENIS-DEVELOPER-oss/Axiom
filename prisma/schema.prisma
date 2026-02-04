@@ -1,0 +1,280 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  emailVerified  DateTime?
+  hashedPassword String?
+  image          String?
+  phone          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  memberships    Membership[]
+  assignedTasks  Task[]          @relation("TaskAssignee")
+  createdTasks   Task[]          @relation("TaskCreator")
+  documents      Document[]
+  cursosUsuario  CursoUsuario[]
+  articulosUsuario ArticuloUsuario[]
+  accounts       Account[]
+  sessions       Session[]
+  projects              Project[]
+  payments              Payment[]
+  projectParticipations ProyectoParticipante[]
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logo      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+  projects    Project[]
+  payments    Payment[]
+  cursos      Curso[]
+  articulos   Articulo[]
+}
+
+model Membership {
+  id             String @id @default(cuid())
+  role           String @default("CLIENTE")
+  userId         String
+  organizationId String
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+}
+
+model Project {
+  id             String   @id @default(cuid())
+  name           String
+  description    String?
+  type           String   @default("OTROS")
+  status         String   @default("ENVIADO")
+  startDate      DateTime?
+  endDate        DateTime?
+  budget         Float?
+  organizationId String
+  userId         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks        Task[]
+  documents    Document[]
+  participants ProyectoParticipante[]
+  payments     Payment[]
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  status      String    @default("PENDIENTE")
+  priority    String    @default("MEDIA")
+  dueDate     DateTime?
+  projectId   String
+  assigneeId  String?
+  creatorId   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee User?   @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  creator  User    @relation("TaskCreator", fields: [creatorId], references: [id])
+}
+
+model Payment {
+  id             String   @id @default(cuid())
+  amount         Float
+  currency       String   @default("PEN")
+  status         String   @default("PENDIENTE")
+  method         String?
+  reference      String?
+  description    String?
+  userId         String
+  organizationId String
+  projectId      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id])
+}
+
+model ProyectoParticipante {
+  id                   String   @id @default(cuid())
+  projectId            String
+  userId               String
+  canAccessCertificate Boolean  @default(false)
+  createdAt            DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+}
+
+model Document {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  url         String
+  type        String?
+  size        Int?
+  projectId   String
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+}
+
+model Curso {
+  id             String   @id @default(cuid())
+  title          String
+  description    String?
+  content        String?
+  image          String?
+  price          Float?
+  status         String   @default("BORRADOR")
+  category       String?
+  duration       String?
+  level          String?
+  language       String?
+  objectives     String?
+  requirements   String?
+  targetAudience String?
+  organizationId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cursosUsuario  CursoUsuario[]
+  secciones      CursoSeccion[]
+}
+
+model CursoSeccion {
+  id        String   @id @default(cuid())
+  title     String
+  position  Int      @default(0)
+  cursoId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  curso     Curso          @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  lecciones CursoLeccion[]
+}
+
+model CursoLeccion {
+  id         String   @id @default(cuid())
+  title      String
+  type       String   @default("VIDEO")
+  content    String?
+  duration   Int?
+  position   Int      @default(0)
+  isFree     Boolean  @default(false)
+  seccionId  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  seccion    CursoSeccion @relation(fields: [seccionId], references: [id], onDelete: Cascade)
+}
+
+model CursoUsuario {
+  id        String   @id @default(cuid())
+  progress  Float    @default(0)
+  completed Boolean  @default(false)
+  cursoId   String
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  curso Curso @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([cursoId, userId])
+}
+
+model Articulo {
+  id             String   @id @default(cuid())
+  title          String
+  abstract       String?
+  content        String?
+  status         String   @default("BORRADOR")
+  journal        String?
+  doi            String?
+  publishedAt    DateTime?
+  organizationId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization      Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  articulosUsuario  ArticuloUsuario[]
+}
+
+model ArticuloUsuario {
+  id         String @id @default(cuid())
+  role       String @default("AUTOR")
+  articuloId String
+  userId     String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  articulo Articulo @relation(fields: [articuloId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([articuloId, userId])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
